@@ -6,7 +6,7 @@ from loguru import logger
 from tqdm import tqdm
 
 from db.base import configure_database, session_scope
-from db.exceptions import ApplicationException, BusinessException
+from db.exceptions import ApplicationException, BusinessException, NoInventory
 from db.models import ExceptionType, ItemStatus, Run, now
 from db.repository import (
     complete_run,
@@ -97,7 +97,7 @@ def main(file_date: str,
                               run_id, 
                               retry_failed_only=retry_failed_only)  
         if not work:
-            raise BusinessException(f'No accounts to work for run {run_id}')
+            raise NoInventory(f'No accounts to work for run {run_id}')
         
         run = session.get(Run, run_id)
         if not run:
@@ -178,6 +178,11 @@ def main(file_date: str,
                                exception_type=exception_type,
                                exception_reason=exception_reason)
 
+    except NoInventory as e:  
+        logger.warning(f"No inventory: {e}")  
+        with session_scope() as session:  
+            complete_run(session, run_id, failure_reason='No New Inventory') 
+        sys.exit(1)  
     except Exception as e:  
         # error happens outside of individual invoice processing and is likely not linked to a specific invoice
         fatal = f"{type(e).__name__}: {e}"
