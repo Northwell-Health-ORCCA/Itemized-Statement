@@ -64,6 +64,9 @@ def main(file_date: str,
             raise ValueError("dry_run=True requires STAGING_DATABASE_URL to be set")
         configure_database(staging_database_url)
         logger.info("dry_run=True: database routed to STAGING_DATABASE_URL")
+    else:
+        configure_database(default_database_url)
+        logger.info("dry_run=False: database routed to DATABASE_URL")
     
     # check that file_date is in YYYYMMDD format
     if not file_date.isdigit() or len(file_date) != 8:
@@ -193,9 +196,6 @@ def main(file_date: str,
             df.to_excel(f"{outputs_dir}/Transaction Report - {file_date}.xlsx", index=False)
             logger.success('Transaction report saved successfully')
 
-        if dry_run:
-            configure_database(default_database_url)
-            logger.info("dry_run=True: database routing restored to DATABASE_URL")
 
 def cli(argv: list[str] | None = None) -> None:  
     load_dotenv(find_dotenv(usecwd=True))  
