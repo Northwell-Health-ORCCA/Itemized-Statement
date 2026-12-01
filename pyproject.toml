@@ -30,10 +30,11 @@ dev = [
 
 [project.scripts]  
 itemized-statements = "main:cli"
-backup-db = "db.backup:run_backup"  
+backup-db = "db.backup:run_backup"
+email-summary = "send_summary:cli"
 
 [tool.setuptools]  
-py-modules = ["main", "workflow", "IDXClient"]
+py-modules = ["main", "workflow", "IDXClient", "send_summary"]
 
 [tool.setuptools.packages.find]  
 include = ["db*", "utils*", "pages*"]

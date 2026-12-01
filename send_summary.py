@@ -370,21 +370,32 @@ class Summary:
         logger.info(plain)  
         self.deliver(subject, plain, html_body)  
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Email the Printing Itemized Statement summary."
+    )
+    parser.add_argument("--send", action="store_true",
+                        help="Actually send the email. Default is a dry run.")
+    parser.add_argument("--date",
+                        default=datetime.today().strftime("%Y-%m-%d"),
+                        help="Report date as YYYY-MM-DD. Default is today.")
+    return parser.parse_args(argv)
+
+def cli(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+
+    Summary(SummaryConfig(
+        dry_run=not args.send,
+        report_date=datetime.strptime(args.date, "%Y-%m-%d"),
+    )).run()
+
 def main() -> None:  
-    parser = argparse.ArgumentParser(  
-        description="Email the Printing Itemized Statement summary."  
-    )  
-    parser.add_argument("--send", action="store_true",  
-                        help="Actually send the email. Default is a dry run.")  
-    parser.add_argument("--date",  
-                        help="Report date as YYYY-MM-DD. Default is today.")  
-    args = parser.parse_args()
+    args = parse_args()
 
-    overrides = {"dry_run": not args.send}  
-    if args.date:  
-        overrides["report_date"] = datetime.strptime(args.date, "%Y-%m-%d")
-
-    Summary(SummaryConfig(**overrides)).run()
+    Summary(SummaryConfig(
+        dry_run=not args.send,
+        report_date=datetime.strptime(args.date, "%Y-%m-%d"),
+    )).run()
 
 
 if __name__ == "__main__":  
