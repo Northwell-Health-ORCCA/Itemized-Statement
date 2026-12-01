@@ -6,7 +6,7 @@ from loguru import logger
 from tqdm import tqdm
 
 from db.base import configure_database, session_scope
-from db.exceptions import ApplicationException, BusinessException
+from db.exceptions import ApplicationException, BusinessException, NoInventory
 from db.models import ExceptionType, ItemStatus, Run, now
 from db.repository import (
     complete_run,
@@ -64,6 +64,9 @@ def main(file_date: str,
             raise ValueError("dry_run=True requires STAGING_DATABASE_URL to be set")
         configure_database(staging_database_url)
         logger.info("dry_run=True: database routed to STAGING_DATABASE_URL")
+    else:
+        configure_database(default_database_url)
+        logger.info("dry_run=False: database routed to DATABASE_URL")
     
     # check that file_date is in YYYYMMDD format
     if not file_date.isdigit() or len(file_date) != 8:
@@ -94,7 +97,7 @@ def main(file_date: str,
                               run_id, 
                               retry_failed_only=retry_failed_only)  
         if not work:
-            raise BusinessException(f'No accounts to work for run {run_id}')
+            raise NoInventory(f'No accounts to work for run {run_id}')
         
         run = session.get(Run, run_id)
         if not run:
@@ -145,9 +148,8 @@ def main(file_date: str,
             except ApplicationException as e:  
                 end_time = now()
                 
-                # take a screenshot if running headless
-                if idx_client.headless:
-                    idx_client.driver.save_screenshot(f"./logs/screenshots/{end_time.strftime('%Y%m%d')}/{end_time.strftime('%Y%m%d_%H%M%S')} - {item.invoice_number}.png")
+                # take a screenshot
+                idx_client.driver.save_screenshot(f"./logs/screenshots/{end_time.strftime('%Y-%m-%d')}/{end_time.strftime('%Y%m%d_%H%M%S')} - {item.invoice_number}.png")
                 
                 status = ItemStatus.FAILED
                 exception_type = ExceptionType.APPLICATION
@@ -157,9 +159,8 @@ def main(file_date: str,
             except Exception as e:  # noqa: BLE001
                 end_time = now()
                 
-                # take a screenshot if running headless
-                if idx_client.headless:
-                    idx_client.driver.save_screenshot(f"./logs/screenshots/{end_time.strftime('%Y%m%d')}/{end_time.strftime('%Y%m%d_%H%M%S')} - {item.invoice_number}.png")
+                # take a screenshot
+                idx_client.driver.save_screenshot(f"./logs/screenshots/{end_time.strftime('%Y-%m-%d')}/{end_time.strftime('%Y%m%d_%H%M%S')} - {item.invoice_number}.png")
                 
                 status = ItemStatus.FAILED
                 exception_type = ExceptionType.PYTHON
@@ -177,13 +178,18 @@ def main(file_date: str,
                                exception_type=exception_type,
                                exception_reason=exception_reason)
 
+    except NoInventory as e:  
+        logger.warning(f"No inventory: {e}")  
+        with session_scope() as session:  
+            complete_run(session, run_id, failure_reason='No New Inventory') 
+        sys.exit(1)  
     except Exception as e:  
         # error happens outside of individual invoice processing and is likely not linked to a specific invoice
         fatal = f"{type(e).__name__}: {e}"
         end_time = now()
 
         if idx_client is not None and getattr(idx_client, "driver", None) is not None:
-            idx_client.driver.save_screenshot(f"./logs/screenshots/{end_time.strftime('%Y%m%d')}/{end_time.strftime('%Y%m%d_%H%M%S')} - fatal error.png")
+            idx_client.driver.save_screenshot(f"./logs/screenshots/{end_time.strftime('%Y-%m-%d')}/{end_time.strftime('%Y%m%d_%H%M%S')} - fatal error.png")
         raise  
     finally:  
         # Close the run after processing all invoices
@@ -193,10 +199,8 @@ def main(file_date: str,
 
             outputs_dir = '//NT2KWB972SRV03/SHAREDATA/CPP-Data/CBO Westbury Managers/LEADERSHIP/Bot Folder/Part B/Itemized Statements'
             df.to_excel(f"{outputs_dir}/Transaction Report - {file_date}.xlsx", index=False)
+            logger.success('Transaction report saved successfully')
 
-        if dry_run:
-            configure_database(default_database_url)
-            logger.info("dry_run=True: database routing restored to DATABASE_URL")
 
 def cli(argv: list[str] | None = None) -> None:  
     load_dotenv(find_dotenv(usecwd=True))  
@@ -211,12 +215,14 @@ def cli(argv: list[str] | None = None) -> None:
             retry_failed_only=args.retry_failed_only,  
             dry_run=args.dry_run,
             headless=args.headless 
-        )  
+        )
+        logger.success('Run completed successfully')
+        sys.exit(0)
     except BusinessException as e:  
         logger.warning(f"Business exception: {e}")  
         sys.exit(2)  
     except Exception:  
-        logger.exception("Run failed")  
+        logger.critical("Run failed")  
         sys.exit(1)
   
 if __name__ == "__main__":
@@ -231,7 +237,8 @@ if __name__ == "__main__":
             file_date=args.file_date,  
             retry_failed_only=args.retry_failed_only,  
             dry_run=args.dry_run,  
-        )  
+        )
+        logger.success('Run completed successfully')
     except BusinessException as e:  
         logger.warning(f"Business exception: {e}")  
         sys.exit(2)  
