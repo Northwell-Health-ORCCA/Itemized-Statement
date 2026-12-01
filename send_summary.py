@@ -7,9 +7,10 @@ from datetime import datetime
 from pathlib import Path
 import argparse
 from dotenv import load_dotenv
-
 import pandas as pd  
 import win32com.client as win32
+from loguru import logger
+
 
 
 @dataclass  
@@ -19,7 +20,7 @@ class SummaryConfig:
     # --- input file ---  
     load_dotenv()
     main_dir: Path = field(  
-        default_factory=lambda: Path(os.getenv("OUTPUT_FILE_PATH", r"C:\path\to\your_file"))  
+        default_factory=lambda: Path(os.environ["OUTPUT_FILE_PATH"])  
     )  
     report_date: datetime = field(default_factory=datetime.today)   # evaluated per instance  
     sheet_name: int | str = 0  
@@ -54,9 +55,9 @@ class SummaryConfig:
     preview_path: Path = Path("./logs/preview.html")
 
     # --- email ---  
-    email_from: str | None = field(default_factory=lambda: os.getenv("EMAIL_FROM"))  
+    email_from: str | None = field(default_factory=lambda: os.environ["EMAIL_FROM"])  
     email_to: str | None = field(  
-        default_factory=lambda: os.getenv("EMAIL_TO", os.getenv("EMAIL_FROM"))  
+        default_factory=lambda: os.environ.get("EMAIL_TO", os.environ["EMAIL_FROM"])  
     )
 
     # --- styling ---  
@@ -110,7 +111,7 @@ class Summary:
         df[cfg.date_col] = pd.to_datetime(df[cfg.date_col], errors="coerce")  
         bad_dates = int(df[cfg.date_col].isna().sum())  
         if bad_dates:  
-            print(f"Warning: dropping {bad_dates} row(s) with a missing or invalid {cfg.date_col}.")  
+            logger.warning(f"Warning: dropping {bad_dates} row(s) with a missing or invalid {cfg.date_col}.")  
             df = df.dropna(subset=[cfg.date_col])
 
         # Lookback filter (no-op while lookback_days is None)  
@@ -149,7 +150,7 @@ class Summary:
         outcome = df[self.cfg.status_col].map(self.classify)
 
         counts = outcome.value_counts().reindex(list(self.cfg.outcomes), fill_value=0)  
-        print(f"Counts:\n{counts}")  
+        logger.info(f"Counts:\n{counts}")  
         total = int(counts.sum())  
         rate = counts["Success"] / total          # safe: run() guards against empty df
 
@@ -337,10 +338,10 @@ class Summary:
         """Send the email, or just write a preview when dry_run is on."""  
         if self.cfg.dry_run:  
             self.cfg.preview_path.write_text(html_body, encoding="utf-8")  
-            print(f"DRY_RUN: email NOT sent. Preview written to {self.cfg.preview_path.resolve()}")  
+            logger.info(f"DRY_RUN: email NOT sent. Preview written to {self.cfg.preview_path.resolve()}")  
         else:  
             self.send_email(subject, plain, html_body)  
-            print("Summary sent.")
+            logger.info("Summary sent.")  
 
     # ---------- 5. Orchestrate ----------  
     def build_title(self) -> str:  
@@ -356,7 +357,7 @@ class Summary:
 
         if df.empty:  
             msg = "No records found for this period."  
-            print(msg)  
+            logger.info(msg)  
             self.deliver(subject, msg, f"<p>{msg}</p>")  
             return
 
@@ -366,7 +367,7 @@ class Summary:
         plain = self.format_plain(overall, exceptions, title)  
         html_body = self.format_html(overall, exceptions, title)
 
-        print(plain)  
+        logger.info(plain)  
         self.deliver(subject, plain, html_body)  
 
 def main() -> None:  
