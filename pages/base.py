@@ -38,7 +38,7 @@ class BasePage:
             logger.debug('Listbox is present.')
             return True
         except Exception as e:  # noqa: BLE001
-            logger.debug(f'Listbox is not present: {e}')
+            logger.warning(f'Listbox is not present: {e}')
             raise ApplicationException(f'Listbox is not present: {e}')
 
     def _get_listbox_options(
@@ -85,7 +85,6 @@ class BasePage:
         for i, option in enumerate(listbox_options):
             if selected_view in option:
                 selected_index = i
-                # logger.debug(f'Selected index found: {selected_index}')
                 break
         
         # find the item in the list that contains the target view name
@@ -93,7 +92,6 @@ class BasePage:
         for i, option in enumerate(listbox_options):
             if target_name in option:
                 target_index = i
-                # logger.debug(f'Target index found: {target_index}')
                 break
         
         if target_index is None or selected_index is None:
@@ -102,26 +100,18 @@ class BasePage:
         
         actions = ActionChains(self.driver)
         difference = target_index - selected_index
-        # logger.debug(f'Difference between target and selected index: {difference}')
         presses = abs(difference)
-        # logger.debug(f'Number of key presses required: {presses}')
         self._open_listbox_menu(listbox_open)
         listbox_element_obj = self.driver.find_element(*listbox_open)
 
-        key_to_send = "\ue015" if difference > 0 else "\ue013"  
-        direction = "DOWN" if difference > 0 else "UP"  
-        logger.debug(f'Sending ARROW_{direction} key {presses} times.')
+        key_to_send = "\ue015" if difference > 0 else "\ue013"   
 
         for _ in range(presses):  
-            logger.debug(f'Sending ARROW_{direction} key.')
             listbox_element_obj.send_keys(key_to_send)  
-            logger.debug(f'Sent ARROW_{direction} key.')
             time.sleep(0.35)  # give the UI time to register/update each press
         
-        logger.debug('Sending ENTER key to select the option.')
         listbox_element_obj.send_keys(Keys.ENTER)
 
-        logger.debug('Sending ENTER key through ActionChains.')
         actions.send_keys(Keys.ENTER)
         actions.perform()
-        logger.success(f"Option changed to '{target_name}'.")
+        logger.info(f"Listbox option changed to '{target_name}'.")

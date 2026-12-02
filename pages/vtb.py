@@ -41,7 +41,7 @@ class VTBPage(BasePage):
             wait.until(  
                 EC.text_to_be_present_in_element(locator, h_text)  
             )  
-            logger.success(f"Navigation to '{option_text}' confirmed with header text '{h_text}'.")
+            logger.info(f"Navigation to '{option_text}' confirmed with header text '{h_text}'.")
         except:
             logger.error(f"Failed to confirm navigation to '{option_text}' with header text '{h_text}'.")
             raise Exception("Navigation to the selected VTB option failed.")
@@ -75,5 +75,4 @@ class VTBPage(BasePage):
         time.sleep(1)
         
         if self._is_vtb_open():
-            logger.debug("VTB is still open, closing it now.")
             self._toggle_vtb()

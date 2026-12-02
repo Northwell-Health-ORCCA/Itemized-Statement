@@ -25,5 +25,5 @@ class Modal():
         time.sleep(0.5)
         if self._detect_window():
             modal_text = self._extract_modal_text()
-            logger.debug(f'Closing modal with text: {modal_text}')
+            logger.info(f'Closing modal with text: {modal_text}')
             self.driver.find_element(*self.ok_btn).click()

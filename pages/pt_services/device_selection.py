@@ -82,7 +82,6 @@ class DeviceSelection:
         )  
         logger.debug("Copying text from modal.")  
         body_text = element.text  
-        # logger.debug(f"Copied text: {body_text}")
 
         logger.debug("Saving copied text to CSV in logs folder.")  
         os.makedirs('logs', exist_ok=True)  
