@@ -1,0 +1,182 @@
+<!DOCTYPE html>  
+<html lang="en">  
+<head>  
+<meta charset="utf-8">  
+<meta name="viewport" content="width=device-width, initial-scale=1">  
+<title>{{ title }} – {{ period_label }}</title>  
+<style>  
+  :root{  
+    --navy:#003865; --dark:#002744; --light:#0A5A8C; --accent:#0077C8; --light-blue:#E8F4FD;  
+    --green:#00843D; --light-green:#E6F5ED; --red:#C8102E; --light-red:#FDE8EC;  
+    --orange:#ED8B00; --light-orange:#FFF4E5;  
+    --gray-100:#F8F8F8; --gray-200:#EFEFEF; --gray-300:#D9D9D9; --gray-400:#ADADAD;  
+    --gray-600:#6B6B6B; --gray-800:#333333; --white:#FFFFFF;  
+  }  
+  *{box-sizing:border-box}  
+  body{margin:0;padding:0;font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;font-size:14px;  
+       color:var(--gray-800);background:var(--gray-100)}
+
+  /* Header */  
+  .header{background:linear-gradient(135deg,var(--navy),var(--dark));color:var(--white)}  
+  .header-inner{max-width:1440px;margin:0 auto;padding:22px 40px;display:flex;  
+                justify-content:space-between;align-items:center;gap:24px}  
+  .brand{display:flex;align-items:center;gap:16px}  
+  .brand-logo{font-size:24px;font-weight:700;letter-spacing:.5px}  
+  .brand-divider{width:1px;height:36px;background:rgba(255,255,255,.4)}  
+  .brand-subtitle{font-size:16px;font-weight:600;opacity:.85}  
+  .meta{text-align:right;font-size:12px;line-height:1.6;opacity:.75}
+
+  main{max-width:1440px;margin:0 auto;padding:28px 40px}
+
+  /* Sections */  
+  .section{margin-bottom:36px}  
+  .section-header{display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--navy);  
+                  padding-bottom:10px;margin-bottom:18px}  
+  .section-num{width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--white);  
+               display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}  
+  .section-title{font-size:18px;font-weight:700;color:var(--navy);margin:0}
+
+  /* Summary cards */  
+  .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:20px}  
+  .summary-card{background:var(--white);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);  
+                border:1px solid var(--gray-200);border-left:4px solid var(--navy);padding:18px 20px}  
+  .accent-navy{border-left-color:var(--navy)}   .accent-green{border-left-color:var(--green)}  
+  .accent-red{border-left-color:var(--red)}     .accent-orange{border-left-color:var(--orange)}  
+  .accent-accent{border-left-color:var(--accent)}  
+  .sc-label{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--gray-600);font-weight:700}  
+  .sc-value{font-size:26px;font-weight:700;margin:6px 0 4px}  
+  .sc-detail{font-size:11px;color:var(--gray-600)}  
+  .sc-delta{font-size:11px;font-weight:700;margin-top:6px}  
+  .delta-good{color:var(--green)} .delta-bad{color:var(--red)} .delta-neutral{color:var(--gray-600)}
+
+  /* Alerts */  
+  .alert{padding:14px 18px;border-radius:6px;border-left:4px solid;font-size:12.5px;margin-bottom:14px}  
+  .alert strong{display:block;margin-bottom:3px}  
+  .alert-crit{background:var(--light-red);border-left-color:var(--red);color:#7A0A1E}  
+  .alert-ok{background:var(--light-green);border-left-color:var(--green);color:#005A2B}  
+  .alert-info{background:var(--light-blue);border-left-color:var(--accent);color:#004A7C}
+
+  /* Cards */  
+  .card{background:var(--white);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);  
+        border:1px solid var(--gray-200);padding:24px;margin-bottom:20px}  
+  .card-title{font-size:15px;font-weight:700;padding-bottom:8px;border-bottom:1px solid var(--gray-200);margin:0 0 12px}  
+  .card-note{font-size:11px;color:var(--gray-600);margin-top:8px}  
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+
+  /* Definitions table */  
+  table{width:100%;border-collapse:collapse;font-size:12.5px}  
+  th{background:var(--navy);color:var(--white);font-size:10.5px;text-transform:uppercase;  
+     letter-spacing:.5px;font-weight:700;padding:9px 10px;text-align:left}  
+  td{padding:8px 10px;border-bottom:1px solid var(--gray-200);vertical-align:top}  
+  tr:nth-child(even) td{background:var(--gray-100)}
+
+  /* Footer */  
+  footer{background:var(--dark);color:rgba(255,255,255,.7);font-size:11px}  
+  .footer-inner{max-width:1440px;margin:0 auto;padding:20px 40px;display:flex;justify-content:space-between;gap:24px}
+
+  @media (max-width:768px){  
+    main{padding:12px}  
+    .summary-grid{grid-template-columns:1fr 1fr}  
+    .two-col{grid-template-columns:1fr}  
+    .header-inner{padding:16px;flex-direction:column;align-items:flex-start}  
+    .meta{text-align:left}  
+  }  
+  @media print{  
+    body{background:var(--white);font-size:11px}  
+    .summary-card,.card{box-shadow:none;border:1px solid var(--gray-300);page-break-inside:avoid}  
+    .modebar{display:none !important}  
+  }  
+</style>  
+</head>  
+<body>
+
+<header class="header">  
+  <div class="header-inner">  
+    <div class="brand">  
+      <div class="brand-logo">Northwell Health</div>  
+      <div class="brand-divider"></div>  
+      <div class="brand-subtitle">{{ title }}</div>  
+    </div>  
+    <div class="meta">  
+      Reporting period: {{ period_label }}<br>  
+      Generated: {{ generated_at }}<br>  
+      Internal · Aggregate data only  
+    </div>  
+  </div>  
+</header>
+
+<main>  
+  <!-- 1. Executive Summary -->  
+  <section class="section">  
+    <div class="section-header"><div class="section-num">1</div><h2 class="section-title">Executive Summary</h2></div>  
+    <div class="alert alert-{{ alert.kind }}"><strong>{{ alert.title }}</strong>{{ alert.body }}</div>  
+    <div class="summary-grid">  
+      {% for c in cards %}  
+      <div class="summary-card accent-{{ c.accent }}">  
+        <div class="sc-label">{{ c.label }}</div>  
+        <div class="sc-value">{{ c.value }}</div>  
+        <div class="sc-detail">{{ c.detail }}</div>  
+        <div class="sc-delta {{ c.delta_class }}">{{ c.delta_text }}</div>  
+      </div>  
+      {% endfor %}  
+    </div>  
+  </section>
+  <!-- Plotly is loaded here, after the summary cards, so they appear before the charts -->  
+  <script>{{ plotly_js|safe }}</script>
+  <!-- 2. Daily trend -->  
+  <section class="section">  
+    <div class="section-header"><div class="section-num">2</div><h2 class="section-title">Daily Volume & Success Rate</h2></div>  
+    <div class="card">  
+      {{ chart_daily|safe }}  
+      <div class="card-note">Bars show final invoice outcomes by transaction date. The dashed line marks the {{ target|round|int }}% success-rate target.</div>  
+    </div>  
+  </section>
+
+  <!-- 3. Failure analysis -->  
+  <section class="section">  
+    <div class="section-header"><div class="section-num">3</div><h2 class="section-title">Failure Analysis</h2></div>  
+    <div class="two-col">  
+      <div class="card"><h3 class="card-title">Failures by Exception Type</h3>{{ chart_types|safe }}</div>  
+      <div class="card"><h3 class="card-title">Top Failure Reasons</h3>{{ chart_reasons|safe }}</div>  
+    </div>  
+  </section>
+
+  <!-- 4. Efficiency -->  
+  <section class="section">  
+    <div class="section-header"><div class="section-num">4</div><h2 class="section-title">Average Handling Time</h2></div>  
+    <div class="card">  
+      {{ chart_aht|safe }}  
+      <div class="card-note">Average seconds per completed bot attempt, by day. Retries are included.</div>  
+    </div>  
+  </section>  
+
+  <!-- 5. Definitions -->  
+  <section class="section">  
+    <div class="section-header"><div class="section-num">5</div><h2 class="section-title">Metric Definitions</h2></div>  
+    <div class="card">  
+      <table>  
+        <thead><tr><th>Metric</th><th>Definition</th></tr></thead>  
+        <tbody>  
+          <tr><td>Total Volume</td><td>Unique invoices whose final outcome falls in the period. If an invoice was attempted more than once, the best outcome counts (Success > Failed > Staged).</td></tr>  
+          <tr><td>Success Rate</td><td>Successful invoices ÷ (Successful + Failed). Staged invoices are excluded because they haven't finished processing.</td></tr>  
+          <tr><td>Failure Rate</td><td>Failed invoices ÷ (Successful + Failed).</td></tr>  
+          <tr><td>Staged</td><td>Invoices queued but not yet processed as of the end of the period.</td></tr>  
+          <tr><td>Avg Handling Time</td><td>Mean of (End Time − Start Time) across every completed bot attempt, retries included.</td></tr> 
+          <tr><td>Comparison</td><td>Changes compare this period with the prior {{ window_days }} days ({{ prior_label }}).</td></tr>  
+        </tbody>  
+      </table>  
+    </div>  
+  </section>  
+</main>
+
+<footer>  
+  <div class="footer-inner">  
+    <div>Northwell Health · {{ title }} · Aggregate data only, contains no PHI</div>  
+    <div>  
+      Source: {{ reports_used_count }} transaction report(s)  
+      {% if reports_skipped %} · Skipped: {{ reports_skipped|join(", ") }}{% endif %}  
+    </div>  
+  </div>  
+</footer>  
+</body>  
+</html>  
