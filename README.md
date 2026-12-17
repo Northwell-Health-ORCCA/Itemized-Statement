@@ -180,3 +180,7 @@ get_work_items()      → invoices still needing work
 complete_run()        → status: completed (or failed if a fatal error occurred)  
 reconcile()           → verify outputs matches latest attempts  
 ```
+
+## Reporting Dashboard
+
+Monthly executive dashboard built from the transaction reports. See [reporting/README.md](reporting/README.md).  

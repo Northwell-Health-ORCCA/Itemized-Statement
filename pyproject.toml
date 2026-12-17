@@ -10,9 +10,11 @@ readme = "README.md"
 requires-python = ">=3.13"  
 dependencies = [
     "alembic>=1.20.1",
+    "jinja2>=3.1.6",
     "loguru>=0.8.0",
     "openpyxl>=3.1.5",
     "pandas>=3.1.1",
+    "plotly>=7.2.0",
     "python-dotenv>=1.2.4",
     "pywin32>=312",
     "selenium>=4.52.0",
@@ -31,13 +33,17 @@ dev = [
 [project.scripts]  
 itemized-statements = "main:cli"
 backup-db = "db.backup:run_backup"
-email-summary = "send_summary:cli"
+email-summary = "send_summary:cli"  
+itemized-dashboard = "reporting.__main__:cli"
 
 [tool.setuptools]  
 py-modules = ["main", "workflow", "IDXClient", "send_summary"]
 
 [tool.setuptools.packages.find]  
-include = ["db*", "utils*", "pages*"]
+include = ["db*", "utils*", "pages*", "reporting*"]  
+
+[tool.setuptools.package-data]  
+reporting = ["templates/*.j2"]  
 
 [tool.pytest.ini_options]  
 testpaths = ["tests"]  

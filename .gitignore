@@ -227,3 +227,7 @@ screenshots/
 logs/
 /UAT
 backups/
+
+# Reporting dashboard  
+reporting/logs/  
+Printing_Itemized_Statement_Dashboard_*.html  
