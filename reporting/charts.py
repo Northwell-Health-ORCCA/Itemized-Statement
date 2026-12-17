@@ -50,19 +50,34 @@ def _empty(message: str, height: int = 320) -> go.Figure:
     return _style(fig, height=height)
 
 
+def _day_labels(index: pd.Index) -> list[str]:  
+    """Category labels for the x-axis. A category axis shows only the days we pass in,  
+    so idle days don't leave gaps the way a date axis would."""  
+    # Filtering a DataFrame types its index as a plain Index; wrapping it in  
+    # DatetimeIndex tells Pylance (and guarantees at runtime) that it holds dates.  
+    return [f"{d:%b %d}" for d in pd.DatetimeIndex(index)]  
+
+
 def daily_volume_chart(daily: pd.DataFrame, target: float) -> go.Figure:  
+    # Skip days with no files or no rows, so bars and the rate line run continuously.  
+    active = daily[daily["volume"] > 0]  
+    if active.empty:  
+        return _empty("No transactions in this period", height=420)
+
+    x = _day_labels(active.index)  
     fig = make_subplots(specs=[[{"secondary_y": True}]])
 
     for col, name, color in (("success", "Success", GREEN), ("failed", "Failed", RED), ("staged", "Staged", ORANGE)):  
         fig.add_trace(  
-            go.Bar(x=daily.index, y=daily[col], name=name, marker_color=color, hovertemplate="%{y:,}"),  
+            go.Bar(x=x, y=active[col], name=name, marker_color=color, hovertemplate="%{y:,}"),  
             secondary_y=False,  
         )
 
+    # connectgaps also bridges days that had only STAGED items (no success rate).  
     fig.add_trace(  
-        go.Scatter(x=daily.index, y=daily["success_rate"], name="Success Rate",  
+        go.Scatter(x=x, y=active["success_rate"], name="Success Rate",  
                    mode="lines+markers", line=dict(color=NAVY, width=2.5), marker=dict(size=6),  
-                   connectgaps=False, hovertemplate="%{y:.1f}%"),  
+                   connectgaps=True, hovertemplate="%{y:.1f}%"),  
         secondary_y=True,  
     )
 
@@ -74,11 +89,11 @@ def daily_volume_chart(daily: pd.DataFrame, target: float) -> go.Figure:
                        font=dict(size=11, color=GRAY_600))
 
     fig.update_layout(barmode="stack")  
-    fig.update_xaxes(tickformat="%b %d", hoverformat="%a %b %d, %Y")  
+    fig.update_xaxes(type="category")  
     fig.update_yaxes(title_text="Invoices", rangemode="tozero", secondary_y=False)  
     fig.update_yaxes(title_text="Success Rate", range=[0, 105], ticksuffix="%",  
                      showgrid=False, secondary_y=True)  
-    return _style(fig, height=420)
+    return _style(fig, height=420)  
 
 
 def exception_type_chart(by_type: pd.Series) -> go.Figure:  
@@ -113,15 +128,17 @@ def top_reasons_chart(top_reasons: pd.Series) -> go.Figure:
 
 
 def aht_chart(daily: pd.DataFrame) -> go.Figure:  
-    if daily["aht_seconds"].isna().all():  
+    # Skip days with no completed attempts so the line runs continuously.  
+    active = daily.dropna(subset=["aht_seconds"])  
+    if active.empty:  
         return _empty("No completed attempts in this period")
 
     fig = go.Figure(go.Scatter(  
-        x=daily.index, y=daily["aht_seconds"], name="Avg Handling Time",  
+        x=_day_labels(active.index), y=active["aht_seconds"], name="Avg Handling Time",  
         mode="lines+markers", line=dict(color=ACCENT, width=2.5), marker=dict(size=6),  
-        connectgaps=False, hovertemplate="%{y:.1f} sec<extra></extra>",  
+        hovertemplate="%{y:.1f} sec<extra></extra>",  
     ))  
-    fig.update_xaxes(tickformat="%b %d", hoverformat="%a %b %d, %Y")  
+    fig.update_xaxes(type="category")  
     fig.update_yaxes(title_text="Seconds per Item", rangemode="tozero")  
     fig.update_layout(showlegend=False)  
     return _style(fig, height=360)  

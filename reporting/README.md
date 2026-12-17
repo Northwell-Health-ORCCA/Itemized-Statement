@@ -11,6 +11,7 @@ Covers the **last 30 days, ending yesterday**:
 - **Daily Volume & Success Rate:** stacked Success / Failed / Staged bars, a success-rate line, and a 95% target line  
 - **Failure Analysis:** failures by exception type (BUSINESS / APPLICATION / PYTHON) and the top 10 failure reasons  
 - **Average Handling Time:** daily average seconds per completed bot attempt
+- Days with no transactions are left off the charts, so trend lines are continuous. Summary cards still cover the full 30 days.
 
 ## Setup
 

@@ -6,6 +6,7 @@ from datetime import date
 
 import pandas as pd  
 import pytest
+import plotly.graph_objects as go
 
 from reporting.metrics import build_dashboard_data, compute_kpis, daily_summary, make_period  
 from reporting.render import render_dashboard  
@@ -16,6 +17,7 @@ from reporting.transform import (
     dedupe_invoices,  
     prepare_attempts,  
 )
+from reporting.charts import aht_chart, daily_volume_chart
 
 PERIOD = make_period(date(2026, 12, 15), 30)  # Nov 16 - Dec 15, 2026
 
@@ -95,6 +97,26 @@ def test_daily_summary_includes_idle_days():
     assert len(daily) == 30  
     assert daily.loc[pd.Timestamp("2026-12-10"), "success"] == 1  
     assert daily["success_rate"].isna().sum() == 29  # idle days are gaps, not 0%
+
+
+def _trace_xs(fig: go.Figure) -> list[list]:  
+    """x-values of each trace. Uses to_dict() because Plotly's type hints for  
+    fig.data don't expose trace attributes like .x to Pylance."""  
+    return [list(trace["x"]) for trace in fig.to_dict()["data"]]  
+
+
+def test_charts_skip_idle_days():  
+    df = _attempts(  
+        _row("P1", "SUCCESS", "2026-12-10 08:00"),  
+        _row("P2", "FAILED", "2026-12-12 08:00", exc_type="PYTHON"),  
+    )  
+    daily = daily_summary(df, PERIOD)  # 30 rows, 28 of them idle
+
+    volume_xs = _trace_xs(daily_volume_chart(daily, target=95.0))  
+    assert all(len(x) == 2 for x in volume_xs)     # bars + rate line  
+    assert volume_xs[-1] == ["Dec 10", "Dec 12"]   # Dec 11 skipped
+
+    assert len(_trace_xs(aht_chart(daily))[0]) == 2   
 
 
 # ---------- PHI safety ----------
