@@ -8,7 +8,9 @@ import pandas as pd
 import pytest
 import plotly.graph_objects as go
 
-from reporting.metrics import build_dashboard_data, compute_kpis, daily_summary, make_period  
+from reporting.metrics import (  
+    build_dashboard_data, compute_kpis, daily_summary, failed_attempts_by_reason, make_period,  
+)    
 from reporting.render import render_dashboard  
 from reporting.transform import (  
     KNOWN_EXCEPTION_TYPES,  
@@ -152,6 +154,25 @@ def test_rendered_dashboard_contains_no_invoice_numbers():
     assert "P117150784" not in html  
     assert "P156044641" not in html
     assert "Items per active bot hour" not in html # throughput card removed
+
+
+# ---------- all failed attempts (retries included) ----------
+
+def test_failed_attempts_count_retries_and_recovery():  
+    df = _attempts(  
+        _row("P1", "FAILED", "2026-12-01 08:00", exc_type="PYTHON", reason="TimeoutException: x"),  
+        _row("P1", "SUCCESS", "2026-12-02 08:00"),                      # P1 recovered  
+        _row("P2", "FAILED", "2026-12-03 08:00", exc_type="PYTHON", reason="TimeoutException: x"),  
+        _row("P3", "FAILED", "2026-12-04 08:00", exc_type="PYTHON", reason="NoSuchElementException: y"),  
+        _row("P3", "FAILED", "2026-12-05 08:00", exc_type="PYTHON", reason="NoSuchElementException: y"),  
+    )  
+    table = failed_attempts_by_reason(df, PERIOD)
+
+    assert table.loc["TimeoutException"].tolist() == [2, 1, 1]        # attempts, recovered, unresolved  
+    assert table.loc["NoSuchElementException"].tolist() == [2, 0, 2]  # retried, never recovered
+
+    data = build_dashboard_data(df, PERIOD, top_n=10)  
+    assert (data.failed_attempt_total, data.failed_attempt_recovered) == (4, 1)  
 
 
 # ---------- drift guard: dashboard vs bot enums ----------
