@@ -8,8 +8,10 @@ import pandas as pd
 import pytest
 import plotly.graph_objects as go
 import argparse
+from pathlib import Path
+   
 
-from reporting.__main__ import _window_days, parse_args
+from reporting.__main__ import _copy_output, _window_days, parse_args
 from reporting.metrics import (  
     build_dashboard_data, compute_kpis, daily_summary, failed_attempts_by_reason, make_period,  
 )    
@@ -22,6 +24,8 @@ from reporting.transform import (
     prepare_attempts,  
 )
 from reporting.charts import aht_chart, daily_volume_chart
+from reporting.publish import LATEST_FILE_NAME, copy_to_destinations  
+from reporting.settings import parse_path_list  
 
 PERIOD = make_period(date(2026, 12, 15), 30)  # Nov 16 - Dec 15, 2026
 
@@ -228,3 +232,48 @@ def test_90_day_window_compares_against_prior_90_days():
     assert period.start == pd.Timestamp("2026-09-19")  
     assert len(period.previous().days) == 90  
     assert period.previous().end == period.start - pd.Timedelta(days=1)  
+
+
+    # ---------- --copy / DASHBOARD_COPY_DIR ----------
+
+def test_parse_path_list():  
+    assert parse_path_list(None) == ()  
+    assert parse_path_list("   ") == ()  
+    assert parse_path_list(r"C:\Team Site - Documents\Dash") == (Path(r"C:\Team Site - Documents\Dash"),)  
+    assert parse_path_list(r"C:\One; \\server\share\Two ;") == (Path(r"C:\One"), Path(r"\\server\share\Two"))
+
+
+def test_copy_overwrites_latest_file(tmp_path):  
+    source = tmp_path / "Printing_Itemized_Statement_Dashboard_20261217_90d.html"  
+    source.write_text("new month", encoding="utf-8")  
+    dest = tmp_path / "onedrive"  
+    dest.mkdir()  
+    (dest / LATEST_FILE_NAME).write_text("last month", encoding="utf-8")
+
+    assert copy_to_destinations(source, [dest]) == []  
+    assert (dest / LATEST_FILE_NAME).read_text(encoding="utf-8") == "new month"  
+    assert not (dest / f"{LATEST_FILE_NAME}.tmp").exists()
+
+
+def test_copy_missing_folder_fails_but_others_still_copy(tmp_path):  
+    source = tmp_path / "dashboard.html"  
+    source.write_text("x", encoding="utf-8")  
+    good, missing = tmp_path / "good", tmp_path / "missing"  
+    good.mkdir()
+
+    assert copy_to_destinations(source, [missing, good]) == [missing]  
+    assert (good / LATEST_FILE_NAME).exists()  
+    assert not missing.exists()  # never created
+
+
+def test_copy_output_exit_codes(tmp_path):  
+    source = tmp_path / "dashboard.html"  
+    source.write_text("x", encoding="utf-8")  
+    assert _copy_output(source, ()) == 0                       # not configured: skip, still success  
+    assert _copy_output(source, (tmp_path,)) == 0              # copied  
+    assert _copy_output(source, (tmp_path / "nope",)) == 1     # failed: .bat retry loop should notice
+
+
+def test_copy_flag_is_opt_in():  
+    assert parse_args([]).copy is False  
+    assert parse_args(["--copy"]).copy is True  

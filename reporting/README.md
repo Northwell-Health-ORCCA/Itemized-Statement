@@ -19,7 +19,9 @@ The end date and window length (1–365 days) can be changed:
 1. Add these to `.env`. **Don't put quotes around the paths.**  
    ```dotenv  
    DASHBOARD_REPORTS_DIR = \\server\share\path\to\Transaction Reports  
-   DASHBOARD_OUTPUT_DIR = \\server\share\path\to\Dashboards  
+   DASHBOARD_OUTPUT_DIR = \\server\share\path\to\Dashboards 
+   DASHBOARD_COPY_DIR = C:\Users\<you>\Northwell Health\<Site> - Documents\<Folder>
+   `DASHBOARD_COPY_DIR` is optional (separate multiple folders with `;`). It's only used with `--copy`.
    ```  
 2. Install the dependencies: `uv sync`
 
@@ -32,13 +34,16 @@ uv run itemized-dashboard                                        # last 30 days 
 uv run itemized-dashboard --end-date 2026-11-30                  # 30 days ending Nov 30  
 uv run itemized-dashboard --window-days 90                       # last 90 days ending yesterday  
 uv run itemized-dashboard --output-dir .                         # local test copy (overrides .env)  
+uv run itemized-dashboard --window-days 90 --copy                # what run-dashboard-scheduled.bat runs
 ```
 
 The output file is `Printing_Itemized_Statement_Dashboard_YYYYMMDD_Nd.html`, where the date is the last day of the window and `N` is the window length.
 
 **Batch files** (repo root; double-click to run):  
 - `run-dashboard-local.bat`: prompts for an end date and window length, and saves the dashboard next to the `.bat`.  
-- `run-dashboard-scheduled.bat`: no prompts. Builds the previous 90 days ending yesterday into `DASHBOARD_OUTPUT_DIR`, and retries up to 4 times, 15 minutes apart, on failure.  
+- `run-dashboard-scheduled.bat`: no prompts. Builds the previous 90 days ending yesterday, saves the dated file to  
+  `DASHBOARD_OUTPUT_DIR` (kept for audit), and overwrites `Printing_Itemized_Statement_Dashboard_Latest.html` in  
+  `DASHBOARD_COPY_DIR`, so a bookmark always opens the latest dashboard. Retries up to 4 times, 15 minutes apart, on failure.   
 
 The output file is `Printing_Itemized_Statement_Dashboard_YYYYMMDD.html`, where the date is the last day of the window.
 
@@ -54,6 +59,9 @@ The output file is `Printing_Itemized_Statement_Dashboard_YYYYMMDD.html`, where 
 | Failed attempts | Every failed attempt, retries included. "Recovered" = the invoice succeeded later in the period |
 | Avg Handling Time | Mean of `End Time − Start Time` across all completed attempts, retries included |  
 | Failure reason | The exception class name (e.g., `TimeoutException`). For other messages: the text before the first `:`, with long numbers masked |
+| `Could not copy dashboard to ...` | The folder doesn't exist, isn't synced to this PC, or can't be written to. The dated file in `DASHBOARD_OUTPUT_DIR` was still saved |  
+| `Latest` file saved but not in SharePoint | Check the OneDrive icon in the taskbar. It uploads only while OneDrive is running and signed in |  
+| `--copy was requested but DASHBOARD_COPY_DIR is not set` | Add the key to `.env` |  
 
 Invoice numbers are used in memory only, to deduplicate. They never appear in the output.
 
