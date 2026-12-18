@@ -38,6 +38,9 @@ def configure_database(database_url: str) -> None:
     if not database_url:
         raise ValueError("database_url must be a non-empty string")
 
+    if database_url == DATABASE_URL:
+        return
+
     previous_engine = engine
 
     DATABASE_URL = database_url
