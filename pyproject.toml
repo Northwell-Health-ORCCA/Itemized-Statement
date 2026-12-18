@@ -65,9 +65,3 @@ tag_name = "v{new_version}"
 filename = "pyproject.toml"  
 search = "version = \"{current_version}\""  
 replace = "version = \"{new_version}\""
-
-# Optional: If you also keep the version in your main package file  
-[[tool.bumpversion.file]]  
-filename = "src/your_package/__init__.py"  
-search = "__version__ = \"{current_version}\""  
-replace = "__version__ = \"{new_version}\""  
