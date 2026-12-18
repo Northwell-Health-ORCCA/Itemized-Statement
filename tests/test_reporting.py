@@ -7,7 +7,9 @@ from datetime import date
 import pandas as pd  
 import pytest
 import plotly.graph_objects as go
+import argparse
 
+from reporting.__main__ import _window_days, parse_args
 from reporting.metrics import (  
     build_dashboard_data, compute_kpis, daily_summary, failed_attempts_by_reason, make_period,  
 )    
@@ -199,3 +201,30 @@ def test_dashboard_matches_bot_enums(enum_name, expected):
     assert {m.name.upper() for m in enum_cls} == expected, (  
         f"{enum_name} changed in the bot. Update reporting/transform.py to match."  
     )  
+
+
+    # ---------- --window-days option ----------
+
+@pytest.mark.parametrize(("value", "expected"), [("1", 1), ("30", 30), ("90", 90), ("365", 365)])  
+def test_window_days_accepts_valid_values(value, expected):  
+    assert _window_days(value) == expected
+
+
+@pytest.mark.parametrize("value", ["0", "366", "-5", "abc", "30.5", ""])  
+def test_window_days_rejects_invalid_values(value):  
+    with pytest.raises(argparse.ArgumentTypeError):  
+        _window_days(value)
+
+
+def test_invalid_window_exits_with_code_2():  
+    """run-dashboard-local.bat relies on exit code 2 to ask again."""  
+    with pytest.raises(SystemExit) as exc:  
+        parse_args(["--window-days", "400"])  
+    assert exc.value.code == 2
+
+
+def test_90_day_window_compares_against_prior_90_days():  
+    period = make_period(date(2026, 12, 17), 90)  
+    assert period.start == pd.Timestamp("2026-09-19")  
+    assert len(period.previous().days) == 90  
+    assert period.previous().end == period.start - pd.Timedelta(days=1)  
