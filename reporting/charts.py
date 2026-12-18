@@ -55,7 +55,7 @@ def _day_labels(index: pd.Index) -> list[str]:
     so idle days don't leave gaps the way a date axis would."""  
     # Filtering a DataFrame types its index as a plain Index; wrapping it in  
     # DatetimeIndex tells Pylance (and guarantees at runtime) that it holds dates.  
-    return [f"{d:%b %d}" for d in pd.DatetimeIndex(index)]  
+    return [f"{d:%b %d}" for d in pd.DatetimeIndex(index)]
 
 
 def daily_volume_chart(daily: pd.DataFrame, target: float) -> go.Figure:  
@@ -93,7 +93,7 @@ def daily_volume_chart(daily: pd.DataFrame, target: float) -> go.Figure:
     fig.update_yaxes(title_text="Invoices", rangemode="tozero", secondary_y=False)  
     fig.update_yaxes(title_text="Success Rate", range=[0, 105], ticksuffix="%",  
                      showgrid=False, secondary_y=True)  
-    return _style(fig, height=420)  
+    return _style(fig, height=420)
 
 
 def exception_type_chart(by_type: pd.Series) -> go.Figure:  
@@ -141,4 +141,25 @@ def aht_chart(daily: pd.DataFrame) -> go.Figure:
     fig.update_xaxes(type="category")  
     fig.update_yaxes(title_text="Seconds per Item", rangemode="tozero")  
     fig.update_layout(showlegend=False)  
-    return _style(fig, height=360)  
+    return _style(fig, height=360)
+
+
+def failed_attempts_chart(table: pd.DataFrame) -> go.Figure:  
+    if table.empty:  
+        return _empty("No failed attempts in this period")
+
+    ordered = table.sort_values("attempts")  # ascending, so the largest bar ends up on top  
+    labels = [str(reason) for reason in ordered.index]
+
+    fig = go.Figure()  
+    for col, name, color in (("unresolved", "Not recovered", RED),  
+                             ("recovered", "Recovered on retry", ORANGE)):  
+        fig.add_trace(go.Bar(  
+            x=ordered[col], y=labels, name=name, orientation="h", marker_color=color,  
+            hovertemplate="%{y}: %{x:,}<extra>" + name + "</extra>",  
+        ))
+
+    fig.update_layout(barmode="stack")  
+    fig.update_xaxes(title_text="Failed Attempts", rangemode="tozero", showgrid=True, gridcolor=GRAY_200)  
+    fig.update_yaxes(automargin=True, showgrid=False)  
+    return _style(fig, height=max(340, 36 * len(ordered) + 120), hovermode="closest")  

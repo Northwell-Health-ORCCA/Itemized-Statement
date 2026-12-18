@@ -121,14 +121,16 @@
       {% endfor %}  
     </div>  
   </section>
+
   <!-- Plotly is loaded here, after the summary cards, so they appear before the charts -->  
   <script>{{ plotly_js|safe }}</script>
+
   <!-- 2. Daily trend -->  
   <section class="section">  
     <div class="section-header"><div class="section-num">2</div><h2 class="section-title">Daily Volume & Success Rate</h2></div>  
     <div class="card">  
       {{ chart_daily|safe }}  
-      <div class="card-note">Bars show final invoice outcomes by transaction date. The dashed line marks the {{ target|round|int }}% success-rate target.</div>  
+      <div class="card-note">Bars show final invoice outcomes by transaction date. Days with no transactions are omitted. The dashed line marks the {{ target|round|int }}% success-rate target.</div>  
     </div>  
   </section>
 
@@ -137,7 +139,16 @@
     <div class="section-header"><div class="section-num">3</div><h2 class="section-title">Failure Analysis</h2></div>  
     <div class="two-col">  
       <div class="card"><h3 class="card-title">Failures by Exception Type</h3>{{ chart_types|safe }}</div>  
-      <div class="card"><h3 class="card-title">Top Failure Reasons</h3>{{ chart_reasons|safe }}</div>  
+      <div class="card"><h3 class="card-title">Top Failure Reasons (Final Outcome)</h3>{{ chart_reasons|safe }}</div>  
+    </div>  
+    <div class="card">  
+      <h3 class="card-title">All Failed Attempts (Retries Included)</h3>  
+      {{ chart_failed_attempts|safe }}  
+      <div class="card-note">  
+        {{ "{:,}".format(failed_attempt_total) }} failed attempts in the period;  
+        {{ "{:,}".format(failed_attempt_recovered) }} ({{ failed_attempt_recovered_pct }}) later recovered on retry.  
+        Reasons with many recovered attempts point to unreliable steps rather than bad data.  
+      </div>  
     </div>  
   </section>
 
@@ -146,9 +157,9 @@
     <div class="section-header"><div class="section-num">4</div><h2 class="section-title">Average Handling Time</h2></div>  
     <div class="card">  
       {{ chart_aht|safe }}  
-      <div class="card-note">Average seconds per completed bot attempt, by day. Retries are included.</div>  
+      <div class="card-note">Average seconds per completed bot attempt, by day. Retries are included. Days with no completed attempts are omitted.</div>  
     </div>  
-  </section>  
+  </section>
 
   <!-- 5. Definitions -->  
   <section class="section">  
@@ -160,8 +171,9 @@
           <tr><td>Total Volume</td><td>Unique invoices whose final outcome falls in the period. If an invoice was attempted more than once, the best outcome counts (Success > Failed > Staged).</td></tr>  
           <tr><td>Success Rate</td><td>Successful invoices ÷ (Successful + Failed). Staged invoices are excluded because they haven't finished processing.</td></tr>  
           <tr><td>Failure Rate</td><td>Failed invoices ÷ (Successful + Failed).</td></tr>  
+          <tr><td>Failed Attempts</td><td>Every failed bot attempt in the period, retries included. "Recovered on retry" means the invoice succeeded later in the period.</td></tr>  
           <tr><td>Staged</td><td>Invoices queued but not yet processed as of the end of the period.</td></tr>  
-          <tr><td>Avg Handling Time</td><td>Mean of (End Time − Start Time) across every completed bot attempt, retries included.</td></tr> 
+          <tr><td>Avg Handling Time</td><td>Mean of (End Time − Start Time) across every completed bot attempt, retries included.</td></tr>  
           <tr><td>Comparison</td><td>Changes compare this period with the prior {{ window_days }} days ({{ prior_label }}).</td></tr>  
         </tbody>  
       </table>  

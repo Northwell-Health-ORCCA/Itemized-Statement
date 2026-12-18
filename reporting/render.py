@@ -81,7 +81,7 @@ def _build_cards(cur: Kpis, prev: Kpis, target: float, window_days: int) -> list
         _card("Staged", f"{cur.staged:,}", "Awaiting processing",  
               d(cur.staged, prev.staged, mode="num", better=None), "orange"),  
         _card("Avg Handling Time", _fmt_secs(cur.aht_seconds), "Per completed bot attempt",  
-              d(cur.aht_seconds, prev.aht_seconds, mode="sec", better="lower"), "accent"),    
+              d(cur.aht_seconds, prev.aht_seconds, mode="sec", better="lower"), "accent"),  
     ]
 
 
@@ -119,6 +119,13 @@ def render_dashboard(data: DashboardData, *, title: str, target: float,
         chart_daily=charts.to_div(charts.daily_volume_chart(data.daily, target)),  
         chart_types=charts.to_div(charts.exception_type_chart(data.failures_by_type)),  
         chart_reasons=charts.to_div(charts.top_reasons_chart(data.top_failure_reasons)),  
+        chart_failed_attempts=charts.to_div(charts.failed_attempts_chart(data.failed_attempt_reasons)),  
+        failed_attempt_total=data.failed_attempt_total,  
+        failed_attempt_recovered=data.failed_attempt_recovered,  
+        failed_attempt_recovered_pct=_fmt_pct(  
+            data.failed_attempt_recovered / data.failed_attempt_total * 100  
+            if data.failed_attempt_total else None  
+        ),  
         chart_aht=charts.to_div(charts.aht_chart(data.daily)),  
         reports_used_count=len(reports_used),  
         reports_skipped=reports_skipped,  

@@ -7,8 +7,14 @@ from datetime import date
 import pandas as pd  
 import pytest
 import plotly.graph_objects as go
+import argparse
+from pathlib import Path
+   
 
-from reporting.metrics import build_dashboard_data, compute_kpis, daily_summary, make_period  
+from reporting.__main__ import _copy_output, _window_days, parse_args
+from reporting.metrics import (  
+    build_dashboard_data, compute_kpis, daily_summary, failed_attempts_by_reason, make_period,  
+)    
 from reporting.render import render_dashboard  
 from reporting.transform import (  
     KNOWN_EXCEPTION_TYPES,  
@@ -18,6 +24,8 @@ from reporting.transform import (
     prepare_attempts,  
 )
 from reporting.charts import aht_chart, daily_volume_chart
+from reporting.publish import LATEST_FILE_NAME, copy_to_destinations  
+from reporting.settings import parse_path_list  
 
 PERIOD = make_period(date(2026, 12, 15), 30)  # Nov 16 - Dec 15, 2026
 
@@ -154,6 +162,25 @@ def test_rendered_dashboard_contains_no_invoice_numbers():
     assert "Items per active bot hour" not in html # throughput card removed
 
 
+# ---------- all failed attempts (retries included) ----------
+
+def test_failed_attempts_count_retries_and_recovery():  
+    df = _attempts(  
+        _row("P1", "FAILED", "2026-12-01 08:00", exc_type="PYTHON", reason="TimeoutException: x"),  
+        _row("P1", "SUCCESS", "2026-12-02 08:00"),                      # P1 recovered  
+        _row("P2", "FAILED", "2026-12-03 08:00", exc_type="PYTHON", reason="TimeoutException: x"),  
+        _row("P3", "FAILED", "2026-12-04 08:00", exc_type="PYTHON", reason="NoSuchElementException: y"),  
+        _row("P3", "FAILED", "2026-12-05 08:00", exc_type="PYTHON", reason="NoSuchElementException: y"),  
+    )  
+    table = failed_attempts_by_reason(df, PERIOD)
+
+    assert table.loc["TimeoutException"].tolist() == [2, 1, 1]        # attempts, recovered, unresolved  
+    assert table.loc["NoSuchElementException"].tolist() == [2, 0, 2]  # retried, never recovered
+
+    data = build_dashboard_data(df, PERIOD, top_n=10)  
+    assert (data.failed_attempt_total, data.failed_attempt_recovered) == (4, 1)  
+
+
 # ---------- drift guard: dashboard vs bot enums ----------
 
 def _find_enum(name):  
@@ -178,3 +205,75 @@ def test_dashboard_matches_bot_enums(enum_name, expected):
     assert {m.name.upper() for m in enum_cls} == expected, (  
         f"{enum_name} changed in the bot. Update reporting/transform.py to match."  
     )  
+
+
+    # ---------- --window-days option ----------
+
+@pytest.mark.parametrize(("value", "expected"), [("1", 1), ("30", 30), ("90", 90), ("365", 365)])  
+def test_window_days_accepts_valid_values(value, expected):  
+    assert _window_days(value) == expected
+
+
+@pytest.mark.parametrize("value", ["0", "366", "-5", "abc", "30.5", ""])  
+def test_window_days_rejects_invalid_values(value):  
+    with pytest.raises(argparse.ArgumentTypeError):  
+        _window_days(value)
+
+
+def test_invalid_window_exits_with_code_2():  
+    """run-dashboard-local.bat relies on exit code 2 to ask again."""  
+    with pytest.raises(SystemExit) as exc:  
+        parse_args(["--window-days", "400"])  
+    assert exc.value.code == 2
+
+
+def test_90_day_window_compares_against_prior_90_days():  
+    period = make_period(date(2026, 12, 17), 90)  
+    assert period.start == pd.Timestamp("2026-09-19")  
+    assert len(period.previous().days) == 90  
+    assert period.previous().end == period.start - pd.Timedelta(days=1)  
+
+
+    # ---------- --copy / DASHBOARD_COPY_DIR ----------
+
+def test_parse_path_list():  
+    assert parse_path_list(None) == ()  
+    assert parse_path_list("   ") == ()  
+    assert parse_path_list(r"C:\Team Site - Documents\Dash") == (Path(r"C:\Team Site - Documents\Dash"),)  
+    assert parse_path_list(r"C:\One; \\server\share\Two ;") == (Path(r"C:\One"), Path(r"\\server\share\Two"))
+
+
+def test_copy_overwrites_latest_file(tmp_path):  
+    source = tmp_path / "Printing_Itemized_Statement_Dashboard_20261217_90d.html"  
+    source.write_text("new month", encoding="utf-8")  
+    dest = tmp_path / "onedrive"  
+    dest.mkdir()  
+    (dest / LATEST_FILE_NAME).write_text("last month", encoding="utf-8")
+
+    assert copy_to_destinations(source, [dest]) == []  
+    assert (dest / LATEST_FILE_NAME).read_text(encoding="utf-8") == "new month"  
+    assert not (dest / f"{LATEST_FILE_NAME}.tmp").exists()
+
+
+def test_copy_missing_folder_fails_but_others_still_copy(tmp_path):  
+    source = tmp_path / "dashboard.html"  
+    source.write_text("x", encoding="utf-8")  
+    good, missing = tmp_path / "good", tmp_path / "missing"  
+    good.mkdir()
+
+    assert copy_to_destinations(source, [missing, good]) == [missing]  
+    assert (good / LATEST_FILE_NAME).exists()  
+    assert not missing.exists()  # never created
+
+
+def test_copy_output_exit_codes(tmp_path):  
+    source = tmp_path / "dashboard.html"  
+    source.write_text("x", encoding="utf-8")  
+    assert _copy_output(source, ()) == 0                       # not configured: skip, still success  
+    assert _copy_output(source, (tmp_path,)) == 0              # copied  
+    assert _copy_output(source, (tmp_path / "nope",)) == 1     # failed: .bat retry loop should notice
+
+
+def test_copy_flag_is_opt_in():  
+    assert parse_args([]).copy is False  
+    assert parse_args(["--copy"]).copy is True  

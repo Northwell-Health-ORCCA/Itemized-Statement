@@ -48,7 +48,7 @@ class Kpis:
     staged: int  
     success_rate: float | None  # percent  
     failure_rate: float | None  # percent  
-    aht_seconds: float | None  
+    aht_seconds: float | None
 
 
 @dataclass(frozen=True)  
@@ -58,7 +58,10 @@ class DashboardData:
     prior: Kpis  
     daily: pd.DataFrame  
     failures_by_type: pd.Series  
-    top_failure_reasons: pd.Series
+    top_failure_reasons: pd.Series  
+    failed_attempt_reasons: pd.DataFrame   # top N reasons, every failed attempt  
+    failed_attempt_total: int  
+    failed_attempt_recovered: int
 
 
 # ---------- helpers ----------
@@ -96,7 +99,7 @@ def _mean(series: pd.Series) -> float | None:
 
 def compute_kpis(attempts: pd.DataFrame, period: Period) -> Kpis:  
     outcomes = outcomes_for_period(attempts, period)  
-    work = work_for_period(attempts, period)  
+    work = work_for_period(attempts, period)
 
     counts = outcomes["Status"].value_counts()  
     success, failed, staged = (int(counts.get(s, 0)) for s in STATUSES)  
@@ -110,7 +113,7 @@ def compute_kpis(attempts: pd.DataFrame, period: Period) -> Kpis:
         staged=staged,  
         success_rate=_ratio(success, completed, 100),  
         failure_rate=_ratio(failed, completed, 100),  
-        aht_seconds=_mean(work["Handling Seconds"]),    
+        aht_seconds=_mean(work["Handling Seconds"]),  
     )
 
 
@@ -152,8 +155,35 @@ def failure_breakdowns(attempts: pd.DataFrame, period: Period, top_n: int) -> tu
     return by_type, top_reasons
 
 
+def failed_attempts_by_reason(attempts: pd.DataFrame, period: Period) -> pd.DataFrame:  
+    """Every FAILED attempt in the window (retries included), grouped by reason.
+
+    Columns: attempts, recovered (invoice later succeeded), unresolved.  
+    Sorted by attempts, most first. Unlike failure_breakdowns, nothing is deduped.  
+    """  
+    columns = ["attempts", "recovered", "unresolved"]  
+    window = _in_period(attempts, period)  
+    failed = window[window["Status"] == "FAILED"]  
+    if failed.empty:  
+        return pd.DataFrame(columns=columns, dtype="int64")
+
+    # An attempt counts as recovered if its invoice succeeded at any point up to the window's end.  
+    history = attempts[attempts["Start Time"] < period.end_exclusive]  
+    succeeded = set(history.loc[history["Status"] == "SUCCESS", "Invoice Number"].dropna())
+
+    table = (  
+        failed.assign(recovered=failed["Invoice Number"].isin(succeeded))  
+        .groupby(failed["Failure Reason"].fillna("Unspecified"))["recovered"]  
+        .agg(attempts="size", recovered="sum")  
+    )  
+    table["unresolved"] = table["attempts"] - table["recovered"]  
+    return table[columns].sort_values("attempts", ascending=False)
+
+
 def build_dashboard_data(attempts: pd.DataFrame, period: Period, top_n: int) -> DashboardData:  
     by_type, top_reasons = failure_breakdowns(attempts, period, top_n)  
+    attempt_table = failed_attempts_by_reason(attempts, period)  # full table, so totals cover every reason
+
     return DashboardData(  
         period=period,  
         current=compute_kpis(attempts, period),  
@@ -161,4 +191,7 @@ def build_dashboard_data(attempts: pd.DataFrame, period: Period, top_n: int) -> 
         daily=daily_summary(attempts, period),  
         failures_by_type=by_type,  
         top_failure_reasons=top_reasons,  
+        failed_attempt_reasons=attempt_table.head(top_n),  
+        failed_attempt_total=int(attempt_table["attempts"].sum()),  
+        failed_attempt_recovered=int(attempt_table["recovered"].sum()),  
     )  
